@@ -32,6 +32,28 @@ services:
     networks:
       - raft-net
 
+  node4:
+    build: .
+    container_name: node4
+    hostname: node4
+    command: ["--nodeId=4", "--config=/app/cluster.yaml"]
+    ports:
+      - "9004:9004"
+      - "8004:8004"
+    networks:
+      - raft-net
+  
+  node5:
+    build: .
+    container_name: node5
+    hostname: node5
+    command: ["--nodeId=5", "--config=/app/cluster.yaml"]
+    ports:
+      - "9005:9005"
+      - "8005:8005"
+    networks:
+      - raft-net
+
 networks:
   raft-net:
     driver: bridge
