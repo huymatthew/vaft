@@ -39,7 +39,7 @@ public class PeerConnection {
             PacketCodec.writePacket(out, request);
             return PacketCodec.readPacket(in);
 
-        } catch (IOException e) {
+        } catch (Exception e) {
             // Nếu node đích sập, timeout hoặc đứt mạng -> Hủy socket cũ để lần sau tự reconnect
             closeQuietly();
             return null;

@@ -30,5 +30,5 @@ COPY src/main/resources/cluster.yaml /app/cluster.yaml
 EXPOSE 9001
 
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Dsun.net.httpserver.nodelay=true", "-jar", "app.jar"]
 CMD ["--nodeId=1", "--config=/app/cluster.yaml"]

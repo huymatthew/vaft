@@ -39,7 +39,8 @@ def find_leader():
         code, text = http("GET", p, "/api/status")
         if code == 200:
             try:
-                if json.loads(text).get("role") == "LEADER":
+                data = json.loads(text)
+                if data.get("role") == "LEADER" and not data.get("networkIsolated"):
                     return p
             except Exception:
                 pass

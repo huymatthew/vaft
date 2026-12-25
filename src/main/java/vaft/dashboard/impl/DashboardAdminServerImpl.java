@@ -6,14 +6,18 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
+import vaft.core.NodeRole;
 import vaft.core.RaftState;
 import vaft.dashboard.DashboardAdminServer;
 import vaft.dashboard.JsonPacker;
 import vaft.dashboard.NodeStatusSnapshot;
+import vaft.protocol.ClientCommandResult;
 import vaft.replication.RaftLogManager;
 import vaft.replication.ReplicationService;
 import vaft.state.StateMachine;
@@ -51,6 +55,7 @@ public class DashboardAdminServerImpl implements DashboardAdminServer {
     @Override
     public void start() {
         try {
+            System.setProperty("sun.net.httpserver.nodelay", "true");
             server = HttpServer.create(new InetSocketAddress(port), 0);
             server.setExecutor(Executors.newVirtualThreadPerTaskExecutor()); // Tận dụng Virtual Threads của Java 21
 
@@ -153,14 +158,15 @@ public class DashboardAdminServerImpl implements DashboardAdminServer {
             return;
         }
 
-        replicationService.submitClientCommand(command)
-                .thenAccept(result -> {
-                    try {
-                        System.out.println("Client command result: " + result);
-                        sendJsonResponse(exchange, result.accepted() ? 200 : 400, JsonPacker.toJson(result));
-                    } catch (IOException ignored) {
-                    }
-                });
+        try {
+            ClientCommandResult result = replicationService.submitClientCommand(command)
+                    .get(5, TimeUnit.SECONDS);
+            sendJsonResponse(exchange, result.accepted() ? 200 : 400, JsonPacker.toJson(result));
+        } catch (TimeoutException e) {
+            sendJsonResponse(exchange, 504, "{\"accepted\":false,\"status\":\"TIMEOUT\",\"leaderId\":-1,\"logIndex\":-1,\"logTerm\":-1,\"stateMachineOutput\":null}");
+        } catch (Exception e) {
+            sendJsonResponse(exchange, 500, "{\"accepted\":false,\"status\":\"ERROR\",\"leaderId\":-1,\"logIndex\":-1,\"logTerm\":-1,\"stateMachineOutput\":null}");
+        }
     }
 
     private void sendJsonResponse(HttpExchange exchange, int statusCode, String json) throws IOException {

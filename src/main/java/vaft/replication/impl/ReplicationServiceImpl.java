@@ -78,25 +78,32 @@ public class ReplicationServiceImpl implements ReplicationService {
     @Override
     public void onBecomeLeader() {
         raftState.withLock(() -> {
-            int lastLogIndex = logManager.getLastLogIndex();
+            int prevLastLogIndex = logManager.getLastLogIndex();
+            // Raft §5.4.2 & §8: Nếu có log tồn đọng từ Term trước chưa được commit,
+            // ghi ngay một No-Op entry ("") ở Term mới để kéo commitIndex lên
+            if (prevLastLogIndex > raftState.getCommitIndex()) {
+                logManager.appendCommand(raftState.getCurrentTerm(), "");
+            }
 
             for (NodeInfo peer : clusterConfig.getPeersList()) {
                 int peerId = peer.getId();
-                raftState.getNextIndex().put(peerId, lastLogIndex + 1);
+                raftState.getNextIndex().put(peerId, prevLastLogIndex + 1);
                 raftState.getMatchIndex().put(peerId, 0);
             }
+            advanceCommitIndexIfPossible();
         });
 
         if (heartbeatTimerStart != null) {
             heartbeatTimerStart.run();
         }
-        if (heartbeatTask == null || heartbeatTask.isCancelled()) {
-            heartbeatTask = scheduler.scheduleAtFixedRate(
-                    this::onHeartbeatTick,
-                    0,
-                    clusterConfig.getElectionConfig().getHeartbeatIntervalMs(),
-                    TimeUnit.MILLISECONDS);
+        if (heartbeatTask != null) {
+            heartbeatTask.cancel(false);
         }
+        heartbeatTask = scheduler.scheduleAtFixedRate(
+                this::onHeartbeatTick,
+                0,
+                clusterConfig.getElectionConfig().getHeartbeatIntervalMs(),
+                TimeUnit.MILLISECONDS);
     }
 
     @Override
@@ -122,12 +129,15 @@ public class ReplicationServiceImpl implements ReplicationService {
 
     @Override
     public void onHeartbeatTick() {
-        System.out.println("CALL HEARTBEAT TICK");
         if (!raftState.withLock(
                 () -> raftState.getRole() == NodeRole.LEADER)) {
             return;
         }
 
+        triggerReplicationToAllPeers();
+    }
+
+    private void triggerReplicationToAllPeers() {
         int selfId = clusterConfig.getSelf().getId();
         for (NodeInfo peer : clusterConfig.getPeersList()) {
             if (peer.getId() != selfId) {
@@ -199,14 +209,11 @@ public class ReplicationServiceImpl implements ReplicationService {
                                 raftState.getMatchIndex().put(peerId, res.getMatchIndex());
                                 raftState.getNextIndex().put(peerId, res.getMatchIndex() + 1);
                                 advanceCommitIndexIfPossible();
-
-                                // Nếu Follower vẫn còn thiếu log mới so với Leader, tiếp tục vòng lặp gửi tiếp
-                                // ngay
-                                int nextIdx = raftState.getNextIndex().getOrDefault(peerId, 1);
-                                return nextIdx <= logManager.getLastLogIndex();
                             }
-                            // Nếu matchIndex không tăng (stale response): không lặp lại
-                            return false;
+                            // Nếu Follower vẫn còn thiếu log mới (vừa được append trong lúc RPC trước đang bay),
+                            // tiếp tục vòng lặp gửi tiếp ngay lập tức mà không chờ 150ms heartbeat kế tiếp
+                            int nextIdx = raftState.getNextIndex().getOrDefault(peerId, 1);
+                            return nextIdx <= logManager.getLastLogIndex();
                         } else {
                             // Xử lý xung đột log: lùi nextIndex an toàn (chống stale response)
                             int currentNext = raftState.getNextIndex().getOrDefault(peerId, 1);
@@ -320,52 +327,54 @@ public class ReplicationServiceImpl implements ReplicationService {
     public CompletableFuture<ClientCommandResult> submitClientCommand(String command) {
         CompletableFuture<ClientCommandResult> future = new CompletableFuture<>();
 
-        raftState.withLock(() -> {
+        Command parsedCmd = Command.parse(command);
+
+        // 1. Kiểm tra tính hợp lệ của câu lệnh ngoài lock
+        if (parsedCmd.type() == CommandType.UNKNOWN) {
+            future.complete(new ClientCommandResult(
+                    false, "MALFORMED_COMMAND: Không thể nhận diện cú pháp lệnh", raftState.getLeaderId(), -1, -1,
+                    null));
+            return future;
+        }
+
+        // 2. LUỒNG ĐỌC (READ PATH) - Lock-free trên ConcurrentHashMap khi Node đang là LEADER:
+        if (parsedCmd.type().isReadOnly()) {
             if (raftState.getRole() != NodeRole.LEADER) {
                 future.complete(new ClientCommandResult(
                         false, "NOT_LEADER", raftState.getLeaderId(), -1, -1, null));
-                return;
+                return future;
             }
+            CommandResult result = stateMachine.execute(parsedCmd);
+            future.complete(new ClientCommandResult(
+                    result.success(),
+                    result.success() ? "SUCCESS" : "ERROR: " + result.errorMessage(),
+                    raftState.getLeaderId(),
+                    -1, // Read Path không tạo LogEntry
+                    raftState.getCurrentTerm(),
+                    result.output()));
+            return future;
+        }
 
-            Command parsedCmd = Command.parse(command);
-
-            // 1. Kiểm tra tính hợp lệ của câu lệnh
-            if (parsedCmd.type() == CommandType.UNKNOWN) {
+        // 3. LUỒNG GHI (WRITE PATH):
+        boolean shouldReplicate = raftState.withLock(() -> {
+            if (raftState.getRole() != NodeRole.LEADER) {
                 future.complete(new ClientCommandResult(
-                        false, "MALFORMED_COMMAND: Không thể nhận diện cú pháp lệnh", raftState.getLeaderId(), -1, -1,
-                        null));
-                return;
+                        false, "NOT_LEADER", raftState.getLeaderId(), -1, -1, null));
+                return false;
             }
 
-            // 2. LUỒNG ĐỌC (READ PATH):
-            // Các thao tác chỉ đọc (GET, KEYS, EXISTS) không làm biến đổi dữ liệu.
-            // Leader đọc trực tiếp từ StateMachine in-memory mà không ghi vào Raft Log,
-            // không nhân bản qua mạng, giúp tiết kiệm băng thông và tối ưu hóa độ trễ.
-            if (parsedCmd.type().isReadOnly()) {
-                CommandResult result = stateMachine.execute(parsedCmd);
-                future.complete(new ClientCommandResult(
-                        result.success(),
-                        result.success() ? "SUCCESS" : "ERROR: " + result.errorMessage(),
-                        raftState.getLeaderId(),
-                        -1, // Read Path không tạo LogEntry
-                        raftState.getCurrentTerm(),
-                        result.output()));
-                return;
-            }
-
-            // 3. LUỒNG GHI (WRITE PATH):
-            // Các thao tác ghi (SET, DEL, CAS) bắt buộc phải ghi vào Raft Log (WAL)
-            // và đạt được sự đồng thuận của đa số (Quorum) trước khi áp dụng vào State
-            // Machine.
             LogEntry newEntry = logManager.appendCommand(raftState.getCurrentTerm(), command);
             clientFutures.put(newEntry.index(), future);
 
-            // Tự động kiểm tra commit ngay (đặc biệt cần thiết cho cụm 1 node có quorum =
-            // 1)
+            // Tự động kiểm tra commit ngay (đặc biệt cần thiết cho cụm 1 node có quorum = 1)
             advanceCommitIndexIfPossible();
-
-            onHeartbeatTick();
+            return true;
         });
+
+        // Kích hoạt nhân bản ra NGOÀI khóa withLock để giảm thời gian giữ lock
+        if (shouldReplicate) {
+            triggerReplicationToAllPeers();
+        }
 
         return future;
     }
@@ -419,7 +428,7 @@ public class ReplicationServiceImpl implements ReplicationService {
 
             String smOutput = null;
             Throwable applyError = null;
-            if (entry != null && entry.command() != null) {
+            if (entry != null && entry.command() != null && !entry.command().isBlank()) {
                 try {
                     smOutput = stateMachine.apply(entry.command());
                 } catch (Throwable t) {

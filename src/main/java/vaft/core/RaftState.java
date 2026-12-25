@@ -11,13 +11,13 @@ import vaft.protocol.LogEntry;
 import vaft.storage.PersistenceStorage;
 
 public class RaftState {
-    private int currentTerm = 0; // Term hiện tại của Node
-    private int votedFor = -1;   // ID của Node mà Node này đã bỏ phiếu trong Term hiện tại (-1 nếu chưa bầu)
-    private NodeRole role = NodeRole.FOLLOWER;
-    private int leaderId = -1;
-    private int commitIndex = 0;
-    private int lastApplied = 0;
-    private int lastSnapshotIndex = 0;
+    private volatile int currentTerm = 0; // Term hiện tại của Node
+    private volatile int votedFor = -1;   // ID của Node mà Node này đã bỏ phiếu trong Term hiện tại (-1 nếu chưa bầu)
+    private volatile NodeRole role = NodeRole.FOLLOWER;
+    private volatile int leaderId = -1;
+    private volatile int commitIndex = 0;
+    private volatile int lastApplied = 0;
+    private volatile int lastSnapshotIndex = 0;
     private final Map<Integer, Integer> nextIndex = new HashMap<>();
     private final Map<Integer, Integer> matchIndex = new HashMap<>();
     private final List<LogEntry> log = new java.util.ArrayList<>();

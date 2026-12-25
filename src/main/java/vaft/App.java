@@ -36,6 +36,7 @@ public class App {
     public static RaftNode raftNode;
     public static TcpServer tcpServer;
     public static void main(String[] args) throws Exception {
+        System.setProperty("sun.net.httpserver.nodelay", "true");
         int selfNodeId = UltiMethod.getNodeIdFromArgs(args);
         ClusterConfig config = ClusterConfig.loadFromFile(UltiMethod.getConfigPathFromArgs(args), selfNodeId);
 
@@ -49,8 +50,8 @@ public class App {
         RaftRpcHandler rpcHandler = new RaftRcpHandlerImpl();
         RaftTransport transport = new TcpRaftTransport(config, rpcHandler, partitionTable);
 
-        // Leader Election Service
-        ExecutorService rpcExecutor = Executors.newFixedThreadPool(4);
+        // Leader Election & Replication Executor (Virtual Threads tránh nghẽn I/O khi có node sập)
+        ExecutorService rpcExecutor = Executors.newVirtualThreadPerTaskExecutor();
         ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
         
         // Persistence & Replication Service
@@ -112,9 +113,6 @@ public class App {
         ((RaftRcpHandlerImpl) rpcHandler).setService(raftNode);
         System.out.println("Hello, this is a Vaft node. " + "My ID is " + selfNode.getId() + " and my address is " + selfNode.getHost() + ":" + selfNode.getPort() + ".");
         transport.start();
-
-        Thread.sleep(ThreadLocalRandom.current().nextLong(2000, 5001));
-        transport.sendRequestVote(selfNodeId % 3 + 1, new vaft.protocol.RequestVoteRequest(1, 1, 1, 1));
 
         // Docker shutdown hook để dừng server khi container bị dừng
         CountDownLatch keepAliveLatch = new CountDownLatch(1);

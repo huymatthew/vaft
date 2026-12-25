@@ -19,7 +19,7 @@ public class StateMachine {
      * Thực thi lệnh từ Raft Log và trả về chuỗi kết quả (dùng cho client).
      * Tương thích với interface cũ: vẫn nhận String rawCommand.
      */
-    public synchronized String apply(String rawCommand) {
+    public String apply(String rawCommand) {
         Command cmd = Command.parse(rawCommand);
         CommandResult result = execute(cmd);
         if (result.success()) {
@@ -32,7 +32,7 @@ public class StateMachine {
     /**
      * Thực thi đối tượng Command đã parse.
      */
-    public synchronized CommandResult execute(Command cmd) {
+    public CommandResult execute(Command cmd) {
         if (cmd == null || cmd.type() == CommandType.UNKNOWN) {
             return CommandResult.error("Malformed command");
         }

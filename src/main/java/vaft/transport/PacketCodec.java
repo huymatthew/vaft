@@ -53,7 +53,7 @@ public class PacketCodec {
                     LogEntry entry = entries.get(i);
                     out.writeInt(entry.index());
                     out.writeInt(entry.term());
-                    out.writeUTF(entry.command());
+                    out.writeUTF(entry.command() != null ? entry.command() : "");
                 }
             }
             case APPEND_ENTRIES_RES -> {

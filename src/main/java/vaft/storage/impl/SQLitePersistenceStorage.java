@@ -22,6 +22,8 @@ import vaft.storage.RaftSnapshot;
 public class SQLitePersistenceStorage implements PersistenceStorage {
     private final Path dbFile;
     private final Connection conn;
+    private final PreparedStatement insertLogStmt;
+    private final PreparedStatement saveMetaStmt;
 
     public SQLitePersistenceStorage(Path path) throws IOException {
         if (Files.isDirectory(path) || !path.getFileName().toString().contains(".")) {
@@ -38,6 +40,10 @@ public class SQLitePersistenceStorage implements PersistenceStorage {
         try {
             this.conn = DriverManager.getConnection(url);
             initSchema();
+            this.insertLogStmt = conn.prepareStatement(
+                    "INSERT OR REPLACE INTO raft_log (log_index, term, command) VALUES (?, ?, ?)");
+            this.saveMetaStmt = conn.prepareStatement(
+                    "UPDATE raft_meta SET current_term = ?, voted_for = ? WHERE id = 1");
         } catch (SQLException e) {
             throw new IOException("Failed to initialize SQLite storage at " + this.dbFile, e);
         }
@@ -47,6 +53,8 @@ public class SQLitePersistenceStorage implements PersistenceStorage {
         try (Statement stmt = conn.createStatement()) {
             stmt.execute("PRAGMA journal_mode = WAL;");
             stmt.execute("PRAGMA synchronous = NORMAL;");
+            stmt.execute("PRAGMA temp_store = MEMORY;");
+            stmt.execute("PRAGMA cache_size = -16000;");
 
             stmt.execute("""
                     CREATE TABLE IF NOT EXISTS raft_meta (
@@ -96,31 +104,42 @@ public class SQLitePersistenceStorage implements PersistenceStorage {
         if (entries == null || entries.isEmpty()) {
             return;
         }
-        String sql = "INSERT OR REPLACE INTO raft_log (log_index, term, command) VALUES (?, ?, ?)";
         try {
-            conn.setAutoCommit(false);
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                for (LogEntry entry : entries) {
-                    if (entry == null || entry.index() <= 0) {
-                        continue;
-                    }
-                    ps.setInt(1, entry.index());
-                    ps.setInt(2, entry.term());
-                    ps.setString(3, entry.command());
-                    ps.addBatch();
+            if (entries.size() == 1) {
+                LogEntry entry = entries.get(0);
+                if (entry != null && entry.index() > 0) {
+                    insertLogStmt.setInt(1, entry.index());
+                    insertLogStmt.setInt(2, entry.term());
+                    insertLogStmt.setString(3, entry.command());
+                    insertLogStmt.executeUpdate();
                 }
-                ps.executeBatch();
+                return;
             }
+            conn.setAutoCommit(false);
+            for (LogEntry entry : entries) {
+                if (entry == null || entry.index() <= 0) {
+                    continue;
+                }
+                insertLogStmt.setInt(1, entry.index());
+                insertLogStmt.setInt(2, entry.term());
+                insertLogStmt.setString(3, entry.command());
+                insertLogStmt.addBatch();
+            }
+            insertLogStmt.executeBatch();
             conn.commit();
         } catch (SQLException e) {
             try {
-                conn.rollback();
+                if (!conn.getAutoCommit()) {
+                    conn.rollback();
+                }
             } catch (SQLException ignored) {
             }
             throw new IOException("Failed to append entries to SQLite", e);
         } finally {
             try {
-                conn.setAutoCommit(true);
+                if (!conn.getAutoCommit()) {
+                    conn.setAutoCommit(true);
+                }
             } catch (SQLException ignored) {
             }
         }
@@ -142,11 +161,10 @@ public class SQLitePersistenceStorage implements PersistenceStorage {
 
     @Override
     public synchronized void saveMeta(int currentTerm, int votedFor) throws IOException {
-        String sql = "UPDATE raft_meta SET current_term = ?, voted_for = ? WHERE id = 1";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, currentTerm);
-            ps.setInt(2, votedFor);
-            ps.executeUpdate();
+        try {
+            saveMetaStmt.setInt(1, currentTerm);
+            saveMetaStmt.setInt(2, votedFor);
+            saveMetaStmt.executeUpdate();
         } catch (SQLException e) {
             throw new IOException("Failed to save metadata to SQLite", e);
         }
