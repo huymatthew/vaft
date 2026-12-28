@@ -103,7 +103,8 @@ public class App {
                 logManager,
                 stateMachine,
                 partitionTable,
-                replicationService
+                replicationService,
+                electionService
         );
 
         dashboardServer.start();

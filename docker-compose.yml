@@ -1,5 +1,13 @@
+x-node-common: &node-common
+  image: vaft-node:latest
+  volumes:
+    - ./src/main/resources/cluster.yaml:/app/cluster.yaml:ro
+  networks:
+    - raft-net
+
 services:
   node1:
+    <<: *node-common
     build: .
     container_name: node1
     hostname: node1
@@ -7,31 +15,42 @@ services:
     ports:
       - "9001:9001"
       - "8001:8001"
-    networks:
-      - raft-net
 
   node2:
-    build: .
+    <<: *node-common
     container_name: node2
     hostname: node2
     command: ["--nodeId=2", "--config=/app/cluster.yaml"]
     ports:
       - "9002:9002"
       - "8002:8002"
-    networks:
-      - raft-net
 
   node3:
-    build: .
+    <<: *node-common
     container_name: node3
     hostname: node3
     command: ["--nodeId=3", "--config=/app/cluster.yaml"]
     ports:
       - "9003:9003"
       - "8003:8003"
-    networks:
-      - raft-net
 
+  node4:
+    <<: *node-common
+    container_name: node4
+    hostname: node4
+    command: ["--nodeId=4", "--config=/app/cluster.yaml"]
+    ports:
+      - "9004:9004"
+      - "8004:8004"
+
+  node5:
+    <<: *node-common
+    container_name: node5
+    hostname: node5
+    command: ["--nodeId=5", "--config=/app/cluster.yaml"]
+    ports:
+      - "9005:9005"
+      - "8005:8005"
 
 networks:
   raft-net:

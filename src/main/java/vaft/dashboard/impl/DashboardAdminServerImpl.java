@@ -17,6 +17,7 @@ import vaft.core.RaftState;
 import vaft.dashboard.DashboardAdminServer;
 import vaft.dashboard.JsonPacker;
 import vaft.dashboard.NodeStatusSnapshot;
+import vaft.election.ElectionService;
 import vaft.protocol.ClientCommandResult;
 import vaft.replication.RaftLogManager;
 import vaft.replication.ReplicationService;
@@ -32,6 +33,7 @@ public class DashboardAdminServerImpl implements DashboardAdminServer {
     private final StateMachine stateMachine;
     private final NetworkPartitionTable partitionTable;
     private final ReplicationService replicationService;
+    private final ElectionService electionService;
 
     private HttpServer server;
 
@@ -43,6 +45,18 @@ public class DashboardAdminServerImpl implements DashboardAdminServer {
             StateMachine stateMachine,
             NetworkPartitionTable partitionTable,
             ReplicationService replicationService) {
+        this(selfId, port, raftState, logManager, stateMachine, partitionTable, replicationService, null);
+    }
+
+    public DashboardAdminServerImpl(
+            int selfId,
+            int port,
+            RaftState raftState,
+            RaftLogManager logManager,
+            StateMachine stateMachine,
+            NetworkPartitionTable partitionTable,
+            ReplicationService replicationService,
+            ElectionService electionService) {
         this.selfId = selfId;
         this.port = port;
         this.raftState = raftState;
@@ -50,6 +64,7 @@ public class DashboardAdminServerImpl implements DashboardAdminServer {
         this.stateMachine = stateMachine;
         this.partitionTable = partitionTable;
         this.replicationService = replicationService;
+        this.electionService = electionService;
     }
 
     @Override
@@ -65,9 +80,10 @@ public class DashboardAdminServerImpl implements DashboardAdminServer {
             // 2. Lấy toàn bộ Logs
             server.createContext("/api/logs", this::handleGetLogs);
 
-            // 3. Chaos Test: Isolate / Heal
+            // 3. Chaos Test: Isolate / Heal / Force Election Timeout
             server.createContext("/api/chaos/isolate", this::handleIsolate);
             server.createContext("/api/chaos/heal", this::handleHeal);
+            server.createContext("/api/chaos/timeout", this::handleForceTimeout);
 
             // 4. Client Command
             server.createContext("/api/command", this::handleClientCommand);
@@ -124,6 +140,23 @@ public class DashboardAdminServerImpl implements DashboardAdminServer {
             partitionTable.healNode(selfId);
         }
         sendJsonResponse(exchange, 200, "{\"status\": \"HEALED\", \"nodeId\": " + selfId + "}");
+    }
+
+    private void handleForceTimeout(HttpExchange exchange) throws IOException {
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendJsonResponse(exchange, 204, "");
+            return;
+        }
+        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendResponse(exchange, 405, "Method Not Allowed");
+            return;
+        }
+        if (electionService == null) {
+            sendJsonResponse(exchange, 500, "{\"error\": \"ElectionService is not configured\"}");
+            return;
+        }
+        electionService.onElectionTimeout();
+        sendJsonResponse(exchange, 200, "{\"status\": \"TIMEOUT_TRIGGERED\", \"nodeId\": " + selfId + "}");
     }
 
     private void handleClientCommand(HttpExchange exchange) throws IOException {

@@ -1,0 +1,325 @@
+x-node-common: &node-common
+  image: vaft-node:latest
+  environment:
+    - JAVA_TOOL_OPTIONS=-Xms16m -Xmx64m
+  volumes:
+    - ./src/main/resources/cluster.yaml:/app/cluster.yaml:ro
+  networks:
+    - raft-net
+
+services:
+  node1:
+    <<: *node-common
+    build: .
+    profiles: ["host1"]
+    container_name: node1
+    hostname: node1
+    command: ["--nodeId=1", "--config=/app/cluster.yaml"]
+    ports:
+      - "9001:9001"
+      - "8001:8001"
+
+  node2:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node2
+    hostname: node2
+    command: ["--nodeId=2", "--config=/app/cluster.yaml"]
+    ports:
+      - "9002:9002"
+      - "8002:8002"
+
+  node3:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node3
+    hostname: node3
+    command: ["--nodeId=3", "--config=/app/cluster.yaml"]
+    ports:
+      - "9003:9003"
+      - "8003:8003"
+
+  node4:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node4
+    hostname: node4
+    command: ["--nodeId=4", "--config=/app/cluster.yaml"]
+    ports:
+      - "9004:9004"
+      - "8004:8004"
+
+  node5:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node5
+    hostname: node5
+    command: ["--nodeId=5", "--config=/app/cluster.yaml"]
+    ports:
+      - "9005:9005"
+      - "8005:8005"
+
+  node6:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node6
+    hostname: node6
+    command: ["--nodeId=6", "--config=/app/cluster.yaml"]
+    ports:
+      - "9006:9006"
+      - "8006:8006"
+
+  node7:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node7
+    hostname: node7
+    command: ["--nodeId=7", "--config=/app/cluster.yaml"]
+    ports:
+      - "9007:9007"
+      - "8007:8007"
+
+  node8:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node8
+    hostname: node8
+    command: ["--nodeId=8", "--config=/app/cluster.yaml"]
+    ports:
+      - "9008:9008"
+      - "8008:8008"
+
+  node9:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node9
+    hostname: node9
+    command: ["--nodeId=9", "--config=/app/cluster.yaml"]
+    ports:
+      - "9009:9009"
+      - "8009:8009"
+
+  node10:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node10
+    hostname: node10
+    command: ["--nodeId=10", "--config=/app/cluster.yaml"]
+    ports:
+      - "9010:9010"
+      - "8010:8010"
+
+  node11:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node11
+    hostname: node11
+    command: ["--nodeId=11", "--config=/app/cluster.yaml"]
+    ports:
+      - "9011:9011"
+      - "8011:8011"
+
+  node12:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node12
+    hostname: node12
+    command: ["--nodeId=12", "--config=/app/cluster.yaml"]
+    ports:
+      - "9012:9012"
+      - "8012:8012"
+
+  node13:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node13
+    hostname: node13
+    command: ["--nodeId=13", "--config=/app/cluster.yaml"]
+    ports:
+      - "9013:9013"
+      - "8013:8013"
+
+  node14:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node14
+    hostname: node14
+    command: ["--nodeId=14", "--config=/app/cluster.yaml"]
+    ports:
+      - "9014:9014"
+      - "8014:8014"
+
+  node15:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node15
+    hostname: node15
+    command: ["--nodeId=15", "--config=/app/cluster.yaml"]
+    ports:
+      - "9015:9015"
+      - "8015:8015"
+
+  node16:
+    <<: *node-common
+    profiles: ["host1"]
+    container_name: node16
+    hostname: node16
+    command: ["--nodeId=16", "--config=/app/cluster.yaml"]
+    ports:
+      - "9016:9016"
+      - "8016:8016"
+
+  node17:
+    <<: *node-common
+    build: .
+    profiles: ["host2"]
+    container_name: node17
+    hostname: node17
+    command: ["--nodeId=17", "--config=/app/cluster.yaml"]
+    ports:
+      - "9017:9017"
+      - "8017:8017"
+
+  node18:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node18
+    hostname: node18
+    command: ["--nodeId=18", "--config=/app/cluster.yaml"]
+    ports:
+      - "9018:9018"
+      - "8018:8018"
+
+  node19:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node19
+    hostname: node19
+    command: ["--nodeId=19", "--config=/app/cluster.yaml"]
+    ports:
+      - "9019:9019"
+      - "8019:8019"
+
+  node20:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node20
+    hostname: node20
+    command: ["--nodeId=20", "--config=/app/cluster.yaml"]
+    ports:
+      - "9020:9020"
+      - "8020:8020"
+
+  node21:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node21
+    hostname: node21
+    command: ["--nodeId=21", "--config=/app/cluster.yaml"]
+    ports:
+      - "9021:9021"
+      - "8021:8021"
+
+  node22:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node22
+    hostname: node22
+    command: ["--nodeId=22", "--config=/app/cluster.yaml"]
+    ports:
+      - "9022:9022"
+      - "8022:8022"
+
+  node23:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node23
+    hostname: node23
+    command: ["--nodeId=23", "--config=/app/cluster.yaml"]
+    ports:
+      - "9023:9023"
+      - "8023:8023"
+
+  node24:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node24
+    hostname: node24
+    command: ["--nodeId=24", "--config=/app/cluster.yaml"]
+    ports:
+      - "9024:9024"
+      - "8024:8024"
+
+  node25:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node25
+    hostname: node25
+    command: ["--nodeId=25", "--config=/app/cluster.yaml"]
+    ports:
+      - "9025:9025"
+      - "8025:8025"
+
+  node26:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node26
+    hostname: node26
+    command: ["--nodeId=26", "--config=/app/cluster.yaml"]
+    ports:
+      - "9026:9026"
+      - "8026:8026"
+
+  node27:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node27
+    hostname: node27
+    command: ["--nodeId=27", "--config=/app/cluster.yaml"]
+    ports:
+      - "9027:9027"
+      - "8027:8027"
+
+  node28:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node28
+    hostname: node28
+    command: ["--nodeId=28", "--config=/app/cluster.yaml"]
+    ports:
+      - "9028:9028"
+      - "8028:8028"
+
+  node29:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node29
+    hostname: node29
+    command: ["--nodeId=29", "--config=/app/cluster.yaml"]
+    ports:
+      - "9029:9029"
+      - "8029:8029"
+
+  node30:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node30
+    hostname: node30
+    command: ["--nodeId=30", "--config=/app/cluster.yaml"]
+    ports:
+      - "9030:9030"
+      - "8030:8030"
+
+  node31:
+    <<: *node-common
+    profiles: ["host2"]
+    container_name: node31
+    hostname: node31
+    command: ["--nodeId=31", "--config=/app/cluster.yaml"]
+    ports:
+      - "9031:9031"
+      - "8031:8031"
+
+networks:
+  raft-net:
+    driver: bridge

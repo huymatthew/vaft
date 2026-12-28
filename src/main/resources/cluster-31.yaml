@@ -1,0 +1,137 @@
+nodes:
+  - id: 1
+    host: 172.16.1.200
+    port: 9001
+    adminPort: 8001
+  - id: 2
+    host: 172.16.1.200
+    port: 9002
+    adminPort: 8002
+  - id: 3
+    host: 172.16.1.200
+    port: 9003
+    adminPort: 8003
+  - id: 4
+    host: 172.16.1.200
+    port: 9004
+    adminPort: 8004
+  - id: 5
+    host: 172.16.1.200
+    port: 9005
+    adminPort: 8005
+  - id: 6
+    host: 172.16.1.200
+    port: 9006
+    adminPort: 8006
+  - id: 7
+    host: 172.16.1.200
+    port: 9007
+    adminPort: 8007
+  - id: 8
+    host: 172.16.1.200
+    port: 9008
+    adminPort: 8008
+  - id: 9
+    host: 172.16.1.200
+    port: 9009
+    adminPort: 8009
+  - id: 10
+    host: 172.16.1.200
+    port: 9010
+    adminPort: 8010
+  - id: 11
+    host: 172.16.1.200
+    port: 9011
+    adminPort: 8011
+  - id: 12
+    host: 172.16.1.200
+    port: 9012
+    adminPort: 8012
+  - id: 13
+    host: 172.16.1.200
+    port: 9013
+    adminPort: 8013
+  - id: 14
+    host: 172.16.1.200
+    port: 9014
+    adminPort: 8014
+  - id: 15
+    host: 172.16.1.200
+    port: 9015
+    adminPort: 8015
+  - id: 16
+    host: 172.16.1.200
+    port: 9016
+    adminPort: 8016
+  - id: 17
+    host: 172.16.1.183
+    port: 9017
+    adminPort: 8017
+  - id: 18
+    host: 172.16.1.183
+    port: 9018
+    adminPort: 8018
+  - id: 19
+    host: 172.16.1.183
+    port: 9019
+    adminPort: 8019
+  - id: 20
+    host: 172.16.1.183
+    port: 9020
+    adminPort: 8020
+  - id: 21
+    host: 172.16.1.183
+    port: 9021
+    adminPort: 8021
+  - id: 22
+    host: 172.16.1.183
+    port: 9022
+    adminPort: 8022
+  - id: 23
+    host: 172.16.1.183
+    port: 9023
+    adminPort: 8023
+  - id: 24
+    host: 172.16.1.183
+    port: 9024
+    adminPort: 8024
+  - id: 25
+    host: 172.16.1.183
+    port: 9025
+    adminPort: 8025
+  - id: 26
+    host: 172.16.1.183
+    port: 9026
+    adminPort: 8026
+  - id: 27
+    host: 172.16.1.183
+    port: 9027
+    adminPort: 8027
+  - id: 28
+    host: 172.16.1.183
+    port: 9028
+    adminPort: 8028
+  - id: 29
+    host: 172.16.1.183
+    port: 9029
+    adminPort: 8029
+  - id: 30
+    host: 172.16.1.183
+    port: 9030
+    adminPort: 8030
+  - id: 31
+    host: 172.16.1.183
+    port: 9031
+    adminPort: 8031
+
+electionConfig:
+  heartbeatIntervalMs: 250
+  minTimeoutMs: 1000
+  maxTimeoutMs: 2500
+
+networkConfig:
+  connectTimeoutMs: 2000
+  requestTimeoutMs: 3000
+
+snapshotConfig:
+  snapshotThresholdEntries: 50
